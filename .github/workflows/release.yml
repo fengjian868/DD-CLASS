@@ -29,18 +29,20 @@ jobs:
           node-version: '20'
 
       - name: Build admin frontend
-        shell: bash
+        shell: pwsh
         run: |
-          cd frontend
+          Push-Location frontend
           npm ci
           npm run build
+          Pop-Location
 
       - name: Build parent portal
-        shell: bash
+        shell: pwsh
         run: |
-          cd parent-portal
+          Push-Location parent-portal
           npm ci
           npm run build
+          Pop-Location
 
       # ===================== 构建后端 =====================
       - name: Setup Python
@@ -50,53 +52,55 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        shell: bash
+        shell: pwsh
         run: |
           pip install -r requirements.txt
           pip install pyinstaller
 
       - name: Build EXE with PyInstaller
-        shell: bash
+        shell: pwsh
         run: |
           pyinstaller DD-CLASS.spec --noconfirm
 
       # ===================== 组装发布包 =====================
       - name: Assemble release package
-        shell: bash
+        shell: pwsh
         run: |
-          # 复制前端构建产物到 exe 输出目录
-          cp -r frontend/dist dist/DD-CLASS/frontend_dist
-          cp -r parent-portal/dist dist/DD-CLASS/parent_dist
+          $dest = "dist/DD-CLASS"
 
-          # 复制配置和启动脚本
-          cp start-backend.bat dist/DD-CLASS/start-backend.bat 2>/dev/null || true
-          cp README.md dist/DD-CLASS/README.md 2>/dev/null || true
+          # 复制前端构建产物
+          Copy-Item -Recurse -Force frontend/dist "$dest/frontend_dist"
+          Copy-Item -Recurse -Force parent-portal/dist "$dest/parent_dist"
+
+          # 复制配置和启动脚本（忽略不存在的文件）
+          if (Test-Path start-backend.bat) { Copy-Item start-backend.bat "$dest/" -Force }
+          if (Test-Path README.md)        { Copy-Item README.md "$dest/" -Force }
 
           # 创建启动脚本
-          cat > dist/DD-CLASS/启动.bat << 'EOF'
-          @echo off
-          echo ========================================
-          echo   DD-CLASS 班级管理系统
-          echo ========================================
-          echo.
-          echo   管理后台: http://localhost:8003/
-          echo   家长门户: http://localhost:8003/parent/
-          echo   API 文档: http://localhost:8003/docs
-          echo.
-          echo 按 Ctrl+C 停止服务
-          echo ========================================
-          echo.
-          DD-CLASS.exe
-          pause
-          EOF
+          $launcher = @"
+@echo off
+echo ========================================
+echo   DD-CLASS 班级管理系统
+echo ========================================
+echo.
+echo   管理后台: http://localhost:8003/
+echo   家长门户: http://localhost:8003/parent/
+echo   API 文档: http://localhost:8003/docs
+echo.
+echo 按 Ctrl+C 停止服务
+echo ========================================
+echo.
+DD-CLASS.exe
+pause
+"@
+          Set-Content -Path "$dest/启动.bat" -Value $launcher -Encoding ASCII
 
       # ===================== 打包 zip =====================
       - name: Create zip archive
-        shell: bash
+        shell: pwsh
         run: |
-          cd dist
-          zip -r "DD-CLASS-win64.zip" DD-CLASS/
-          ls -lh DD-CLASS-win64.zip
+          Compress-Archive -Path "dist/DD-CLASS/*" -DestinationPath "dist/DD-CLASS-win64.zip" -Force
+          Get-Item "dist/DD-CLASS-win64.zip" | Select-Object Name, Length
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
