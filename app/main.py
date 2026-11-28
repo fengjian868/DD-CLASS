@@ -1,5 +1,11 @@
+import os
+import sys
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from app.database import engine, Base
 from app.routers import auth, classes, students, scores, attendance, dashboard, subjects, users, semesters, logs, points, settings, homework, notifications, parent, analytics
 
@@ -36,8 +42,32 @@ app.include_router(notifications.router)
 app.include_router(parent.router)
 app.include_router(analytics.router)
 
+
+def _get_base_dir() -> Path:
+    """获取应用的基目录（兼容 PyInstaller 打包后的环境）"""
+    if getattr(sys, 'frozen', False):
+        # PyInstaller 打包后
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parent.parent
+
+
+_base_dir = _get_base_dir()
+_frontend_dist = _base_dir / "frontend_dist"
+_parent_dist = _base_dir / "parent_dist"
+
+# 如果存在前端构建产物，则挂载静态文件
+if _frontend_dist.exists():
+    app.mount("/app", StaticFiles(directory=str(_frontend_dist), html=True), name="frontend")
+
+if _parent_dist.exists():
+    app.mount("/parent", StaticFiles(directory=str(_parent_dist), html=True), name="parent")
+
+
 @app.get("/")
 def root():
+    # 如果有前端，重定向到前端页面
+    if _frontend_dist.exists():
+        return FileResponse(str(_frontend_dist / "index.html"))
     return {"message": "班级管理系统 API", "status": "running"}
 
 @app.get("/health")
