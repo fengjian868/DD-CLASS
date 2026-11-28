@@ -76,24 +76,24 @@ jobs:
           if (Test-Path start-backend.bat) { Copy-Item start-backend.bat "$dest/" -Force }
           if (Test-Path README.md)        { Copy-Item README.md "$dest/" -Force }
 
-          # 创建启动脚本
-          $launcher = @"
-@echo off
-echo ========================================
-echo   DD-CLASS 班级管理系统
-echo ========================================
-echo.
-echo   管理后台: http://localhost:8003/
-echo   家长门户: http://localhost:8003/parent/
-echo   API 文档: http://localhost:8003/docs
-echo.
-echo 按 Ctrl+C 停止服务
-echo ========================================
-echo.
-DD-CLASS.exe
-pause
-"@
-          Set-Content -Path "$dest/启动.bat" -Value $launcher -Encoding ASCII
+          # 创建启动脚本（用数组避免 here-string 缩进问题）
+          $launcher = @(
+            "@echo off",
+            "echo ========================================",
+            "echo   DD-CLASS 班级管理系统",
+            "echo ========================================",
+            "echo.",
+            "echo   管理后台: http://localhost:8003/",
+            "echo   家长门户: http://localhost:8003/parent/",
+            "echo   API 文档: http://localhost:8003/docs",
+            "echo.",
+            "echo 按 Ctrl+C 停止服务",
+            "echo ========================================",
+            "echo.",
+            "DD-CLASS.exe",
+            "pause"
+          ) -join "`r`n"
+          [System.IO.File]::WriteAllText("$dest/启动.bat", $launcher, [System.Text.Encoding]::ASCII)
 
       # ===================== 打包 zip =====================
       - name: Create zip archive
